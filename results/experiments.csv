@@ -1,0 +1,10 @@
+run,time,arch,tag,seed,epochs,lr,batch,img,aug,best_epoch,val_macro_f1,train_time_s,status,error,device,torch,python,command
+scratch_main_s0,2026-12-19T14:32:25,scratch,main,0,30,0.001,32,224,True,15,0.4773,727.3,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch scratch --seed 0
+scratch_main_s1,2026-12-19T14:44:47,scratch,main,1,30,0.001,32,224,True,28,0.4239,735.0,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch scratch --seed 1
+scratch_main_s2,2026-12-19T14:57:14,scratch,main,2,30,0.001,32,224,True,30,0.4911,734.1,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch scratch --seed 2
+resnet18_main_s0,2026-12-19T15:10:07,resnet18,main,0,10,0.0003,32,224,True,10,0.846,214.8,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch resnet18 --seed 0
+resnet18_main_s1,2026-12-19T15:13:54,resnet18,main,1,10,0.0003,32,224,True,10,0.8768,215.6,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch resnet18 --seed 1
+resnet18_main_s2,2026-12-19T15:17:43,resnet18,main,2,10,0.0003,32,224,True,7,0.8498,219.1,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch resnet18 --seed 2
+resnet18_noaug_s0,2026-12-19T15:23:28,resnet18,noaug,0,10,0.0003,32,224,False,10,0.8196,126.3,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch resnet18 --seed 0 --no-aug --tag noaug
+resnet18_noaug_s1,2026-12-19T15:25:47,resnet18,noaug,1,10,0.0003,32,224,False,10,0.8382,129.7,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch resnet18 --seed 1 --no-aug --tag noaug
+resnet18_noaug_s2,2026-12-19T15:28:09,resnet18,noaug,2,10,0.0003,32,224,False,10,0.8501,130.4,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch resnet18 --seed 2 --no-aug --tag noaug
