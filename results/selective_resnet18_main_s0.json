@@ -1,0 +1,12 @@
+{
+  "run": "resnet18_main_s0",
+  "T": 1.5175891180342247,
+  "target_acc": 0.95,
+  "threshold": 0.8879505674188626,
+  "val_coverage": 0.6173913043478261,
+  "val_accuracy": 0.9577464788732394,
+  "val_accuracy_full": 0.8521739130434782,
+  "phone_coverage": 0.43891402714932126,
+  "phone_accuracy": 0.9278350515463918,
+  "phone_accuracy_full": 0.7601809954751131
+}

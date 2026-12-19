@@ -1,0 +1,12 @@
+{
+  "run": "scratch_main_s0",
+  "T": 1.9938467131248998,
+  "target_acc": 0.95,
+  "threshold": 1.0,
+  "val_coverage": 0.0,
+  "val_accuracy": NaN,
+  "val_accuracy_full": 0.4782608695652174,
+  "phone_coverage": 0.0,
+  "phone_accuracy": NaN,
+  "phone_accuracy_full": 0.3574660633484163
+}

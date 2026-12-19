@@ -3,7 +3,7 @@
 Step 1 (make):      python scripts/failure_gallery.py --run resnet18_main_s0
    -> results/failures_<run>.csv with an EMPTY `cause` column, and gallery images.
 Step 2 (you):       open the CSV, write a cause for every error:
-                    light | angle | background | look_alike | label_error | other
+                    light | angle | background | look_alike | cut_or_peeled | label_error | other
 Step 3 (summarize): python scripts/failure_gallery.py --run resnet18_main_s0 --summarize
    -> counts per cause and one gallery image per cause.
 """
@@ -20,7 +20,7 @@ import pandas as pd  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from src.common import CLASSES, load_image, load_predictions, softmax_np  # noqa: E402
 
-CAUSES = ["light", "angle", "background", "look_alike", "label_error", "other"]
+CAUSES = ["light", "angle", "background", "look_alike", "cut_or_peeled", "label_error", "other"]
 
 
 def grid(rows, title, path, img_dir):
