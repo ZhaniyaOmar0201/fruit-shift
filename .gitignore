@@ -1,0 +1,5 @@
+checkpoints/
+data/web/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
