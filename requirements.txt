@@ -6,7 +6,7 @@ scikit-learn==1.6.1
 matplotlib==3.10.0
 pillow==13.0.0
 ImageHash==5.0.3
-piexif
-pillow-heif
-requests
-kagglehub
+kagglehub==1.0.3
+piexif==1.1.3
+pillow_heif==1.9.0
+requests==2.34.2
