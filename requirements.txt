@@ -8,3 +8,5 @@ imagehash
 piexif
 Pillow
 pillow-heif
+requests
+kagglehub

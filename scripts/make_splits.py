@@ -46,6 +46,8 @@ def main():
     ap.add_argument("--web-dir", default="data/web")
     ap.add_argument("--val-frac", type=float, default=0.2)
     ap.add_argument("--out", default="data/web_index.csv")
+    ap.add_argument("--removed", default="data/web_removed.csv",
+                    help="label,pageid,reason rows of web images removed after review")
     a = ap.parse_args()
 
     rows = []
@@ -60,6 +62,13 @@ def main():
                                  "folder": os.path.relpath(dp, a.web_dir)})
     df = pd.DataFrame(rows)
     print(f"found {len(df)} web images")
+    if os.path.exists(a.removed):
+        rem = pd.read_csv(a.removed, dtype=str)
+        bad = {(l, str(p)) for l, p in zip(rem["label"], rem["pageid"])}
+        stem = [os.path.splitext(os.path.basename(p))[0] for p in df["path"]]
+        keep = [(l, s) not in bad for l, s in zip(df["label"], stem)]
+        print(f"removed after review: {len(df) - sum(keep)} (listed in {a.removed})")
+        df = df[keep].reset_index(drop=True)
 
     # 1) hash every image; unreadable files are dropped and reported
     hashes, keep = [], []
