@@ -8,3 +8,4 @@ resnet18_main_s2,2026-12-19T15:17:43,resnet18,main,2,10,0.0003,32,224,True,7,0.8
 resnet18_noaug_s0,2026-12-19T15:23:28,resnet18,noaug,0,10,0.0003,32,224,False,10,0.8196,126.3,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch resnet18 --seed 0 --no-aug --tag noaug
 resnet18_noaug_s1,2026-12-19T15:25:47,resnet18,noaug,1,10,0.0003,32,224,False,10,0.8382,129.7,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch resnet18 --seed 1 --no-aug --tag noaug
 resnet18_noaug_s2,2026-12-19T15:28:09,resnet18,noaug,2,10,0.0003,32,224,False,10,0.8501,130.4,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch resnet18 --seed 2 --no-aug --tag noaug
+scratch_e60_s0,2026-12-19T15:36:57,scratch,e60,0,60,0.001,32,224,True,45,0.5001,1465.5,ok,,Tesla T4,2.14.1+cu130,3.13.18,python scripts/train.py --arch scratch --seed 0 --epochs 60 --tag e60
