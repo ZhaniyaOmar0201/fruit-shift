@@ -150,7 +150,7 @@ The scratch model never reaches 95% on validation at any threshold, so it cannot
 
 ### Hypotheses
 1. Confirmed: +0.42 [0.36, 0.48], far above 0.15.
-2. Partly: both models drop, but the CIs nearly touch 0; "scratch drops more" is not supported.
+2. Partly: both models drop, but "scratch drops more" is not supported: drop(scratch) − drop(ResNet-18) = +0.027 [−0.078, 0.127], the CI includes 0 (`scripts/drop_diff.py`).
 3. Partly: ECE is higher on phone photos before scaling, but temperature scaling helped **more** on phone photos, not less.
 4. Partly: look-alike classes dominate (66% of errors); bad light is only 6%; cut or peeled fruit is the second cause (17%).
 
