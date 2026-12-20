@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preprocessing self-check</title>
+<script src="preprocess.js"></script>
+<style>
+  body { margin:0; font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:#fafaf7; color:#1d1d1b; }
+  main { max-width:720px; margin:0 auto; padding:20px 16px 40px; }
+  table { border-collapse:collapse; width:100%; margin-top:12px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid #e2e2dc; font-variant-numeric:tabular-nums; }
+  .ok { color:#2f7d4f; font-weight:700; } .bad { color:#b4531a; font-weight:700; }
+  #verdict { font-size:1.3rem; font-weight:700; margin-top:16px; }
+  code { font-size:.9em; }
+</style>
+</head>
+<body>
+<main>
+  <h1 style="font-size:1.3rem">Does this browser prepare photos exactly like the training code?</h1>
+  <p>For each test photo this page runs the demo’s preprocessing (<code>preprocess.js</code>) and compares the
+  224×224 RGB result with a reference made by Pillow + torchvision on the same file
+  (<code>load_image()</code> + <code>Resize((224, 224))</code>). Differences are in pixel values, 0–255.
+  Photos marked “P3” carry a Display P3 colour profile, like a fresh iPhone photo.</p>
+  <div id="status">Running…</div>
+  <table id="t"><tr><th>Photo</th><th>Max |diff|</th><th>Mean |diff|</th><th>Result</th></tr></table>
+  <p id="verdict"></p>
+  <p id="ua" style="color:#6b6b66;font-size:.85rem"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const NAMES = ["apple_001", "banana_021", "grape_023", "mandarin_004", "orange_026", "apple_001_p3", "orange_026_p3"];
+
+async function refRGB(name) {                      // reference PNG (lossless, no colour profile)
+  const blob = await (await fetch(`selfcheck/${name}_ref.png`)).blob();
+  const bm = await createImageBitmap(blob, { colorSpaceConversion: "none" });
+  const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
+  const g = c.getContext("2d"); g.drawImage(bm, 0, 0);
+  const d = g.getImageData(0, 0, bm.width, bm.height).data, out = new Uint8Array(bm.width * bm.height * 3);
+  for (let i = 0, j = 0; i < d.length; i += 4) { out[j++] = d[i]; out[j++] = d[i + 1]; out[j++] = d[i + 2]; }
+  return out;
+}
+
+(async () => {
+  let worst = 0, sum = 0, n = 0, rawAll = true;
+  for (const name of NAMES) {
+    const file = await (await fetch(`selfcheck/${name}.jpg`)).blob();
+    const { rgb, raw } = await preprocessRGB(file, 224);
+    rawAll = rawAll && raw;
+    const ref = await refRGB(name);
+    let mx = 0, s = 0;
+    for (let i = 0; i < ref.length; i++) { const d = Math.abs(rgb[i] - ref[i]); s += d; if (d > mx) mx = d; }
+    const mean = s / ref.length; worst = Math.max(worst, mx); sum += mean; n++;
+    $("t").insertAdjacentHTML("beforeend",
+      `<tr><td>${name}</td><td>${mx}</td><td>${mean.toFixed(4)}</td><td class="${mx === 0 ? "ok" : "bad"}">${mx === 0 ? "identical" : "differs"}</td></tr>`);
+  }
+  $("status").textContent = "";
+  $("verdict").innerHTML = worst === 0
+    ? `<span class="ok">Identical on all ${n} photos (max difference 0).</span>`
+    : `<span class="bad">Not identical: max difference ${worst}, mean ${(sum / n).toFixed(4)}.</span>` +
+      (rawAll ? "" : " This browser could not skip colour conversion.");
+  $("ua").textContent = "Browser: " + navigator.userAgent;
+})().catch(e => { $("status").textContent = "Error: " + e.message; });
+</script>
+</body>
+</html>

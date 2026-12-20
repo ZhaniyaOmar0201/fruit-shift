@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fruit classifier: web → phone</title>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
+<script src="preprocess.js"></script>
 <style>
   :root { --bg:#fafaf7; --fg:#1d1d1b; --muted:#6b6b66; --line:#e2e2dc; --accent:#e8772e; --ok:#2f7d4f; --warn:#b4531a; }
   * { box-sizing: border-box; }
@@ -85,59 +86,13 @@ async function init() {
   }
 }
 
-// Resize to 224×224 exactly like the training code: torchvision Resize((224, 224)) on a PIL image,
-// i.e. Pillow's BILINEAR resize (squash, no crop). The browser decodes the JPEG to the same pixels as
-// Pillow and applies the EXIF rotation like ImageOps.exif_transpose; the resize below is a port of Pillow.
-// Exact port of Pillow's Image.resize(size, BILINEAR) for 8-bit RGB, which torchvision's
-// Resize((224, 224)) calls on a PIL image: a triangle filter widened by the scale (antialiasing),
-// the two passes in Pillow's order, fixed-point weights with 22 fraction bits, uint8 in between.
-function pilCoeffs(inSize, outSize) {
-  const scale = inSize / outSize, filterscale = Math.max(scale, 1), support = filterscale;
-  const bounds = [], kk = [];
-  for (let xx = 0; xx < outSize; xx++) {
-    const center = (xx + 0.5) * scale, ss = 1 / filterscale;
-    let xmin = Math.trunc(center - support + 0.5); if (xmin < 0) xmin = 0;
-    let xmax = Math.trunc(center + support + 0.5); if (xmax > inSize) xmax = inSize; xmax -= xmin;
-    const k = new Float64Array(xmax); let ww = 0;
-    for (let x = 0; x < xmax; x++) { const t = Math.abs((x + xmin - center + 0.5) * ss); const w = t < 1 ? 1 - t : 0; k[x] = w; ww += w; }
-    const ki = new Float64Array(xmax);
-    for (let x = 0; x < xmax; x++) { const v = ww !== 0 ? k[x] / ww : k[x]; ki[x] = v < 0 ? Math.trunc(-0.5 + v * 4194304) : Math.trunc(0.5 + v * 4194304); }
-    bounds.push([xmin, xmax]); kk.push(ki);
-  }
-  return [bounds, kk];
-}
-const clip8 = v => { v = Math.floor(v / 4194304); return v < 0 ? 0 : v > 255 ? 255 : v; };
-function pass(src, stride, w, h, ow, horizontal, off) {  // one 1-D pass over RGB(A) bytes -> RGB bytes
-  const [bnd, kk] = pilCoeffs(horizontal ? w : h, ow);
-  const oW = horizontal ? ow : w, oH = horizontal ? h : ow, out = new Uint8Array(oW * oH * 3);
-  for (let y = 0; y < oH; y++) for (let x = 0; x < oW; x++) {
-    const [m, n] = bnd[horizontal ? x : y], k = kk[horizontal ? x : y];
-    let r = 2097152, g = 2097152, b = 2097152;
-    for (let t = 0; t < n; t++) {
-      const i = horizontal ? stride * (y * w + m + t) : stride * ((m + t) * w + x);
-      r += src[i] * k[t]; g += src[i + 1] * k[t]; b += src[i + 2] * k[t];
-    }
-    const o = 3 * (y * oW + x); out[o] = clip8(r); out[o + 1] = clip8(g); out[o + 2] = clip8(b);
-  }
-  return out;
-}
-function pilResizeRGB(src, w, h, ow, oh) {   // src: RGBA bytes from getImageData; returns RGB bytes ow x oh
-  // Pillow does the vertical pass first only when height shrinks by more than twice as much as width
-  const horizontalFirst = !((h - oh) > 0 && (h - oh) > (w - ow) * 2);
-  if (horizontalFirst) { const t = pass(src, 4, w, h, ow, true); return pass(t, 3, ow, h, oh, false); }
-  const t = pass(src, 4, w, h, oh, false); return pass(t, 3, w, oh, ow, true);
-}
-
-function toSquare(img, size) {
-  const w = img.naturalWidth, h = img.naturalHeight;
-  const full = document.createElement("canvas"); full.width = w; full.height = h;
-  const fg = full.getContext("2d"); fg.drawImage(img, 0, 0);
-  const rgb = pilResizeRGB(fg.getImageData(0, 0, w, h).data, w, h, size, size);
+// paints the model's 224×224 input on the page and returns it as RGBA ImageData
+function toSquare(rgb, size) {
   const out = $("cvIn"); out.width = size; out.height = size;
   const g = out.getContext("2d"), im = g.createImageData(size, size);
   for (let i = 0; i < size * size; i++) { im.data[4*i] = rgb[3*i]; im.data[4*i+1] = rgb[3*i+1]; im.data[4*i+2] = rgb[3*i+2]; im.data[4*i+3] = 255; }
   g.putImageData(im, 0, 0);
-  return im;                                   // same layout as getImageData: RGBA bytes
+  return im;
 }
 
 function toTensor(imgData, size) {
@@ -180,12 +135,11 @@ const pct = v => Math.round(v * 100) + "%";
 async function classify(file) {
   if (!session) return;
   $("status").textContent = "Classifying…";
-  const img = new Image();
-  img.src = URL.createObjectURL(file);
-  try { await img.decode(); } catch { $("status").textContent = "Could not open this image. Try JPEG."; return; }
+  let pre;
+  try { pre = await preprocessRGB(file, meta.img_size); } catch { $("status").textContent = "Could not open this image. Try JPEG."; return; }
   const size = meta.img_size;
   const t0 = performance.now();
-  const out = await session.run({ image: toTensor(toSquare(img, size), size) });
+  const out = await session.run({ image: toTensor(toSquare(pre.rgb, size), size) });
   const logits = Array.from(out.logits.data), feats = out.features.data;
   const C = meta.classes, probs = softmax(logits, meta.T), raw = softmax(logits, 1);
   const order = probs.map((p, i) => i).sort((a, b) => probs[b] - probs[a]);
@@ -214,7 +168,6 @@ async function classify(file) {
   drawCam(gradCam(feats, top), size);
   $("result").hidden = false;
   $("status").textContent = `Done in ${Math.round(performance.now() - t0)} ms.`;
-  URL.revokeObjectURL(img.src);
 }
 
 $("file").addEventListener("change", e => { if (e.target.files[0]) classify(e.target.files[0]); e.target.value = ""; });
