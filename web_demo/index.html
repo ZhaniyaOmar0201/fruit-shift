@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fruit classifier: web → phone</title>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
+<style>
+  :root { --bg:#fafaf7; --fg:#1d1d1b; --muted:#6b6b66; --line:#e2e2dc; --accent:#e8772e; --ok:#2f7d4f; --warn:#b4531a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:720px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 18px; }
+  .pick { display:block; width:100%; padding:16px; border:2px dashed var(--accent); border-radius:12px;
+          text-align:center; font-weight:600; color:var(--accent); background:#fff; cursor:pointer; }
+  .pick input { display:none; }
+  #status { color:var(--muted); margin:12px 0; min-height:1.4em; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:14px; }
+  .verdict { font-size:1.8rem; font-weight:700; margin:0; }
+  .verdict.ok { color:var(--ok); } .verdict.unsure { color:var(--warn); }
+  .row { display:grid; grid-template-columns:80px 1fr 48px; gap:8px; align-items:center; margin:6px 0; }
+  .bar { height:12px; background:#eee; border-radius:6px; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:var(--accent); }
+  .row.top .bar > i { background:var(--ok); }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .imgs { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .imgs canvas { width:100%; border-radius:8px; }
+  .cap { font-size:.85rem; color:var(--muted); margin-top:2px; }
+  ul { padding-left:20px; margin:8px 0 0; }
+  footer { color:var(--muted); font-size:.85rem; margin-top:20px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Can you trust this model outside the lab?</h1>
+  <p class="sub">Take a photo of an apple, banana, grape, mandarin or orange. The model runs in your browser; the photo is not uploaded anywhere.</p>
+
+  <label class="pick">📷 Take or choose a photo
+    <input id="file" type="file" accept="image/*">
+  </label>
+  <div id="status">Loading model…</div>
+
+  <div id="result" hidden>
+    <div class="card">
+      <p id="verdict" class="verdict"></p>
+      <div id="verdictNote"></div>
+    </div>
+    <div class="card">
+      <strong>Calibrated probabilities</strong>
+      <div id="probs"></div>
+    </div>
+    <div class="card">
+      <strong>Why</strong>
+      <ul id="why"></ul>
+      <div class="imgs" style="margin-top:12px">
+        <div><canvas id="cvIn"></canvas><div class="cap">What the model sees (224×224)</div></div>
+        <div><canvas id="cvCam"></canvas><div class="cap">Grad-CAM: red pushed it towards the answer</div></div>
+      </div>
+    </div>
+  </div>
+
+  <footer id="about"></footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let session, meta;
+
+async function init() {
+  try {
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+    meta = await (await fetch("meta.json")).json();
+    session = await ort.InferenceSession.create("fruit.onnx", { executionProviders: ["wasm"] });
+    $("status").textContent = "Model ready.";
+    $("about").innerHTML =
+      `Model: ResNet-18 pretrained on ImageNet, fine-tuned on web images (Fruits-360 + Wikimedia Commons), run ${meta.run}. ` +
+      `On 221 of my own phone photos: macro-F1 0.79; with the abstain threshold it answers 48% of photos at 94% accuracy. ` +
+      `Temperature T = ${meta.T.toFixed(2)} and threshold ${meta.threshold.toFixed(2)} were fitted on validation only. ` +
+      `Code: github.com/ZhaniyaOmar0201/fruit-shift`;
+  } catch (e) {
+    $("status").textContent = "Could not load the model: " + e.message;
+  }
+}
+
+// Resize to 224×224 like torchvision Resize((224,224)): squash, no crop.
+// Halve the image step by step first so the downscale is smooth (close to PIL's antialiasing).
+function toSquare(img, size) {
+  let src = img, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  while (w / 2 >= size && h / 2 >= size) {
+    const c = document.createElement("canvas");
+    c.width = Math.round(w / 2); c.height = Math.round(h / 2);
+    const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+    g.drawImage(src, 0, 0, c.width, c.height);
+    src = c; w = c.width; h = c.height;
+  }
+  const out = $("cvIn"); out.width = size; out.height = size;
+  const g = out.getContext("2d"); g.imageSmoothingQuality = "high";
+  g.drawImage(src, 0, 0, size, size);
+  return g.getImageData(0, 0, size, size);
+}
+
+function toTensor(imgData, size) {
+  const { data } = imgData, n = size * size, x = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++)
+    for (let c = 0; c < 3; c++)
+      x[c * n + i] = (data[4 * i + c] / 255 - meta.mean[c]) / meta.std[c];
+  return new ort.Tensor("float32", x, [1, 3, size, size]);
+}
+
+const softmax = (z, T) => {
+  const s = z.map(v => v / T), m = Math.max(...s), e = s.map(v => Math.exp(v - m)), t = e.reduce((a, b) => a + b);
+  return e.map(v => v / t);
+};
+
+// Grad-CAM for ResNet-18 = ReLU(sum_k W[c,k] * A_k), normalised to [0,1] (see scripts/export_web.py)
+function gradCam(feats, c) {
+  const K = 512, HW = 49, w = meta.fc_weight[c], cam = new Float32Array(HW);
+  for (let k = 0; k < K; k++) for (let p = 0; p < HW; p++) cam[p] += w[k] * feats[k * HW + p];
+  let mx = 0;
+  for (let p = 0; p < HW; p++) { cam[p] = Math.max(cam[p], 0); mx = Math.max(mx, cam[p]); }
+  for (let p = 0; p < HW; p++) cam[p] /= (mx + 1e-8);
+  return cam;
+}
+
+function drawCam(cam, size) {
+  const small = document.createElement("canvas"); small.width = 7; small.height = 7;
+  const sg = small.getContext("2d"), im = sg.createImageData(7, 7);
+  for (let p = 0; p < 49; p++) { im.data[4*p] = 255; im.data[4*p+1] = 0; im.data[4*p+2] = 0; im.data[4*p+3] = Math.round(cam[p] * 140); }
+  sg.putImageData(im, 0, 0);
+  const out = $("cvCam"); out.width = size; out.height = size;
+  const g = out.getContext("2d");
+  g.drawImage($("cvIn"), 0, 0);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  g.drawImage(small, 0, 0, size, size);   // bilinear upsampling 7×7 → 224×224
+}
+
+const pct = v => Math.round(v * 100) + "%";
+
+async function classify(file) {
+  if (!session) return;
+  $("status").textContent = "Classifying…";
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  try { await img.decode(); } catch { $("status").textContent = "Could not open this image. Try JPEG."; return; }
+  const size = meta.img_size;
+  const t0 = performance.now();
+  const out = await session.run({ image: toTensor(toSquare(img, size), size) });
+  const logits = Array.from(out.logits.data), feats = out.features.data;
+  const C = meta.classes, probs = softmax(logits, meta.T), raw = softmax(logits, 1);
+  const order = probs.map((p, i) => i).sort((a, b) => probs[b] - probs[a]);
+  const top = order[0], second = order[1], conf = probs[top];
+
+  const ok = conf >= meta.threshold;
+  $("verdict").textContent = ok ? C[top] : "not sure";
+  $("verdict").className = "verdict " + (ok ? "ok" : "unsure");
+  $("verdictNote").innerHTML = ok
+    ? `Calibrated confidence <b>${pct(conf)}</b> ≥ threshold ${pct(meta.threshold)}: the model answers.`
+    : `Best guess <b>${C[top]}</b> with ${pct(conf)}, below the threshold ${pct(meta.threshold)}: at a checkout this photo would go to a human.`;
+
+  $("probs").innerHTML = order.map(i =>
+    `<div class="row ${i === top ? "top" : ""}"><span>${C[i]}</span><div class="bar"><i style="width:${(probs[i]*100).toFixed(1)}%"></i></div><span class="num">${pct(probs[i])}</span></div>`
+  ).join("");
+
+  const why = [
+    `Runner-up: <b>${C[second]}</b> (${pct(probs[second])}), margin ${pct(conf - probs[second])}.`,
+    `Raw (uncalibrated) confidence ${pct(raw[top])}; temperature T = ${meta.T.toFixed(2)} softens it to ${pct(conf)}.`,
+  ];
+  if ((C[top] === "mandarin" && C[second] === "orange") || (C[top] === "orange" && C[second] === "mandarin"))
+    why.push("Mandarin vs orange is the pair the model confuses most (74 of 145 test errors); on piles of fruit it tends to say mandarin.");
+  why.push("If the red area lies on the background rather than on the fruit, the decision is not based on the fruit.");
+  $("why").innerHTML = why.map(s => `<li>${s}</li>`).join("");
+
+  drawCam(gradCam(feats, top), size);
+  $("result").hidden = false;
+  $("status").textContent = `Done in ${Math.round(performance.now() - t0)} ms.`;
+  URL.revokeObjectURL(img.src);
+}
+
+$("file").addEventListener("change", e => { if (e.target.files[0]) classify(e.target.files[0]); e.target.value = ""; });
+init();
+</script>
+</body>
+</html>
