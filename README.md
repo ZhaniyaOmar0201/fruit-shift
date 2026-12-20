@@ -127,6 +127,8 @@ All settings were chosen on validation; the phone test set was evaluated once (`
 | same, resampling shooting sessions | +0.421 | [0.340, 0.506] |
 | Domain drop ResNet-18 (val − phone) | 0.070 | [0.001, 0.136] |
 | Domain drop scratch | 0.097 | [0.004, 0.187] |
+| Drop scratch − drop ResNet-18 (direct test of H2, `results/drop_difference_*.json`) | +0.027 | [−0.078, 0.127] |
+| same, resampling shooting sessions | +0.027 | [−0.092, 0.143] |
 | ResNet-18 with − without augmentation on phone | −0.031 | [−0.073, 0.011] |
 
 ### Calibration (mean over seeds, `results/calibration_*.json`)
@@ -150,7 +152,7 @@ The scratch model never reaches 95% on validation at any threshold, so it cannot
 
 ### Hypotheses
 1. Confirmed: +0.42 [0.36, 0.48], far above 0.15.
-2. Partly: both models drop, but "scratch drops more" is not supported: drop(scratch) − drop(ResNet-18) = +0.027 [−0.078, 0.127], the CI includes 0 (`scripts/drop_diff.py`).
+2. Partly: both models drop, but "scratch drops more" is not supported: drop(scratch) − drop(ResNet-18) = +0.027 [−0.078, 0.127] (by session: [−0.092, 0.143]), the CI includes 0 (`scripts/drop_diff.py`).
 3. Partly: ECE is higher on phone photos before scaling, but temperature scaling helped **more** on phone photos, not less.
 4. Partly: look-alike classes dominate (66% of errors); bad light is only 6%; cut or peeled fruit is the second cause (17%).
 
@@ -188,6 +190,8 @@ settings, best epoch, validation macro-F1, training time, device, library versio
 
 ## Limitations
 - Validation is small (115 photos, only 15 grapes), so validation scores and the domain-drop CI are noisy.
+- Because validation is small, the abstain threshold varies across seeds (0.81–0.89) and phone coverage with it (42–58%).
+- Training budgets differ (30 vs 10 epochs; 60 epochs did not close the gap), so the result shows the value of ImageNet transfer learning in this setting, not of the ResNet-18 architecture alone.
 - Mandarin vs orange is labelled by price tag; some of these photos cannot be told apart from the image alone.
 - Commons images were reviewed by one person (me); some label noise may remain.
 

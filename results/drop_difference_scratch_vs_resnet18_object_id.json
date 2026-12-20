@@ -1,0 +1,12 @@
+{
+  "drop_scratch": 0.09728964033134863,
+  "drop_resnet18": 0.06978973896137801,
+  "difference": 0.027499901369970617,
+  "ci95": [
+    -0.07683837310443356,
+    0.1294818263675678
+  ],
+  "share_of_resamples_above_0": 0.6852,
+  "B": 10000,
+  "phone_resampled_by": "object_id"
+}
