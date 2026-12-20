@@ -192,6 +192,4 @@ settings, best epoch, validation macro-F1, training time, device, library versio
 - Commons images were reviewed by one person (me); some label noise may remain.
 
 ## AI use
-I used an AI assistant (Claude) to help write the scripts and notebooks and to review the Commons images.
-I collected and labelled the phone test set myself, ran every experiment, checked the review decisions,
-assigned the failure causes and can explain every line of code.
+I used Claude to help plan the workflow, analyse and interpret the experimental results, and draft this report. I chose the domain and classes, photographed and labelled the test set, ran every experiment, checked the review decisions, assigned the failure causes, and can explain every line of code and every number.
