@@ -169,6 +169,7 @@ python demo.py data/phone_test/images/banana_004.jpg  my_photo.jpg
 python demo.py my_photo.jpg --threshold 0.5     # live change: another abstain threshold
 python demo.py my_photo.jpg --T 1               # live change: no temperature scaling
 ```
+Live demo (runs in the browser): https://huggingface.co/spaces/Zhaniya0201/fruit-shift-demo
 
 ## Reproduce
 Hardware: Google Colab, Tesla T4 GPU; Python 3.13.18, torch 2.14.1 (versions in `requirements.txt`,
